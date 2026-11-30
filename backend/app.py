@@ -2,30 +2,78 @@
 from flask import Flask, jsonify
 from flask_cors import CORS
 
-# Initialize Flask application
+from backend.extensions import get_db_connection
+
 app = Flask(__name__)
 
-# Allow frontend-backend communication
+# Allow frontend requests during development
 CORS(app)
 
-# Home route
-@app.route("/")
+
+@app.route("/", methods=["GET"])
 def home():
+
     return jsonify({
-        "message": "Appointment Booking Management System Backend",
-        "status": "Running Successfully"
+        "message": "Appointment Booking Management System",
+        "status": "Backend is running"
     })
 
-# Health check route
-@app.route("/api/health")
+
+@app.route("/api/health", methods=["GET"])
 def health_check():
+
     return jsonify({
         "status": "success",
-        "message": "Backend is working properly"
+        "message": "Flask API is working"
     })
 
-# Start Flask server
+
+@app.route("/api/db-test", methods=["GET"])
+def database_test():
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT
+                DATABASE() AS database_name,
+                COUNT(*) AS total_users
+            FROM users
+        """)
+
+        result = cursor.fetchone()
+
+        return jsonify({
+            "status": "success",
+            "message": "MySQL connected successfully",
+            "database": result["database_name"],
+            "total_users": result["total_users"]
+        })
+
+    except Exception as error:
+
+        app.logger.exception("Database connection failed")
+
+        return jsonify({
+            "status": "error",
+            "message": "Unable to connect to MySQL. Check database configuration."
+        }), 500
+
+    finally:
+
+        if cursor:
+            cursor.close()
+
+        if connection and connection.is_connected():
+            connection.close()
+
+
 if __name__ == "__main__":
+
     app.run(
         host="127.0.0.1",
         port=5000,
